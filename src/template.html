@@ -379,7 +379,7 @@
             <strong>{{performance.noteStrong}}</strong> {{performance.noteText}}
           </div>
           <div class="performance-cta cta-button">
-            <a href="{{performance.ctaLink}}">{{performance.ctaText}}</a>
+            <a href="{{performance.ctaLink}}" data-register>{{performance.ctaText}}</a>
           </div>
         </div>
         {{/if}}
@@ -450,9 +450,39 @@
       <div class="section-content fade-in">
         <h2 class="heading">{{support.title}}</h2>
         <p class="support-text">{{support.text}}</p>
+        {{#if backend.donation}}
+        <form class="form donate-form" id="donateForm" novalidate>
+          <fieldset class="amount-options">
+            <legend class="form-label">{{donation.amountLabel}}</legend>
+            {{#each backend.donationPresets}}
+            <label class="amount-chip">
+              <input type="radio" name="preset" value="{{item.amount}}" {{#if item.checked}}checked{{/if}} />
+              <span>{{item.amount}} ₾</span>
+            </label>
+            {{/each}}
+          </fieldset>
+          <div class="grid-2 form-row">
+            <label class="form-field">
+              <span class="form-label">{{donation.customLabel}}</span>
+              <input class="form-input" type="number" name="custom" min="1" max="10000" step="1" inputmode="numeric" />
+            </label>
+            <label class="form-field">
+              <span class="form-label">{{donation.emailLabel}}</span>
+              <input class="form-input" type="email" name="email" autocomplete="email" maxlength="254" />
+            </label>
+          </div>
+          <p class="form-status" id="donateStatus" role="status" aria-live="polite"></p>
+          <div class="cta-button form-actions">
+            <button type="submit">{{donation.button}}</button>
+          </div>
+          <p class="form-note">{{donation.note}}</p>
+        </form>
+        {{/if}}
+        {{#if backend.noDonation}}
         <div class="cta-button">
           <a href="{{support.ctaLink}}">{{support.ctaText}}</a>
         </div>
+        {{/if}}
       </div>
     </section>
 
@@ -520,6 +550,66 @@
       <div class="impressions-paging" id="impressionsPaging">1 / 7</div>
     </div>
 
+    {{#if backend.registration}}
+    <!-- Registration dialog -->
+    <dialog class="modal" id="registerDialog" aria-labelledby="registerTitle">
+      <button type="button" class="modal-close" data-close aria-label="{{registration.close}}">&times;</button>
+      <form class="form" id="registerForm" novalidate>
+        <h2 class="modal-title" id="registerTitle">{{registration.title}}</h2>
+        <p class="modal-subtitle">
+          <span class="label">{{registration.dateLabel}}</span>
+          <span id="registerDate"></span>
+        </p>
+        <label class="form-field">
+          <span class="form-label">{{registration.nameLabel}}</span>
+          <input class="form-input" name="name" autocomplete="name" maxlength="100" required />
+        </label>
+        <label class="form-field">
+          <span class="form-label">{{registration.emailLabel}}</span>
+          <input class="form-input" type="email" name="email" autocomplete="email" maxlength="254" required />
+          <span class="form-hint">{{registration.emailHint}}</span>
+        </label>
+        <div class="grid-2 form-row">
+          <label class="form-field">
+            <span class="form-label">{{registration.phoneLabel}}</span>
+            <input class="form-input" type="tel" name="phone" autocomplete="tel" maxlength="30" />
+          </label>
+          <label class="form-field">
+            <span class="form-label">{{registration.seatsLabel}}</span>
+            <select class="form-input" name="seats">
+              {{#each backend.seatOptions}}
+              <option value="{{item}}">{{item}}</option>
+              {{/each}}
+            </select>
+          </label>
+        </div>
+        <div class="form-trap" aria-hidden="true">
+          <label>Website <input name="website" tabindex="-1" autocomplete="off" /></label>
+        </div>
+        <p class="form-status" id="registerStatus" role="status" aria-live="polite"></p>
+        <div class="cta-button form-actions">
+          <button type="submit">{{registration.submit}}</button>
+        </div>
+        <p class="form-note">{{registration.privacy}}</p>
+      </form>
+      <div class="modal-success" id="registerSuccess" hidden>
+        <h2 class="modal-title">{{registration.successTitle}}</h2>
+        <p class="modal-text" id="registerSuccessText"></p>
+        {{#if backend.donation}}
+        <p class="form-note">{{donation.afterRegister}}</p>
+        <div class="cta-button form-actions">
+          <a href="#contact" data-close>{{donation.button}}</a>
+        </div>
+        {{/if}}
+        {{#if backend.noDonation}}
+        <div class="cta-button form-actions">
+          <button type="button" data-close>{{registration.close}}</button>
+        </div>
+        {{/if}}
+      </div>
+    </dialog>
+    {{/if}}
+
     <script>
       // Next Performance Date
       (function () {
@@ -555,6 +645,10 @@
           var day = next.date.getDate();
           var dateEl = document.getElementById("nextPerformanceDate");
           if (dateEl) {
+            dateEl.dataset.date =
+              next.year + "-" +
+              String(next.month + 1).padStart(2, "0") + "-" +
+              String(day).padStart(2, "0");
             if (dateFormat === "month-day") {
               dateEl.textContent = months[next.month] + " " + day + timeSuffix;
             } else {
@@ -792,6 +886,173 @@
         .addEventListener("click", function (e) {
           if (e.target === this) closeImpressionsCarousel();
         });
+
+      // ---- Registration & donations (Google Apps Script backend) ----
+      // Without an endpoint the Register button stays a plain mailto link.
+      (function () {
+        var ENDPOINT = "{{backend.endpoint}}";
+        if (!ENDPOINT) return;
+        var LANG = "{{meta.lang}}";
+
+        function track(name, params) {
+          if (typeof window.gtag === "function") window.gtag("event", name, params || {});
+        }
+
+        // A form-encoded body is a CORS "simple request" (no preflight, which
+        // Apps Script can't answer); the JSON reply arrives via a redirect.
+        function post(data) {
+          return fetch(ENDPOINT, { method: "POST", body: new URLSearchParams(data) }).then(
+            function (r) {
+              if (!r.ok) throw new Error("HTTP " + r.status);
+              return r.json();
+            },
+          );
+        }
+
+        function setStatus(el, msg, isError) {
+          el.textContent = msg || "";
+          el.classList.toggle("is-error", !!isError);
+        }
+
+        // Registration dialog
+        var dialog = document.getElementById("registerDialog");
+        if (dialog && typeof dialog.showModal === "function") {
+          var T = {{registration.json}};
+          var form = document.getElementById("registerForm");
+          var status = document.getElementById("registerStatus");
+          var success = document.getElementById("registerSuccess");
+          var submitBtn = form.querySelector('button[type="submit"]');
+          var openedAt = 0;
+          var perfDate = "";
+
+          document.querySelectorAll("a[data-register]").forEach(function (a) {
+            a.addEventListener("click", function (e) {
+              var dateEl = document.getElementById("nextPerformanceDate");
+              perfDate = dateEl ? dateEl.dataset.date : "";
+              if (!perfDate) return; // no date known: keep the mailto fallback
+              e.preventDefault();
+              document.getElementById("registerDate").textContent = dateEl.textContent;
+              form.hidden = false;
+              success.hidden = true;
+              setStatus(status, "");
+              openedAt = Date.now();
+              dialog.showModal();
+              track("registration_open");
+            });
+          });
+
+          dialog.addEventListener("click", function (e) {
+            if (e.target === dialog || e.target.closest("[data-close]")) dialog.close();
+          });
+
+          form.addEventListener("submit", function (e) {
+            e.preventDefault();
+            var el = form.elements;
+            var name = el.namedItem("name").value.trim();
+            var email = el.namedItem("email").value.trim();
+            if (name.length < 2) {
+              setStatus(status, T.errors.invalid_name, true);
+              el.namedItem("name").focus();
+              return;
+            }
+            if (!email || !el.namedItem("email").checkValidity()) {
+              setStatus(status, T.errors.invalid_email, true);
+              el.namedItem("email").focus();
+              return;
+            }
+            var seats = el.namedItem("seats").value;
+            submitBtn.disabled = true;
+            setStatus(status, T.sending);
+            post({
+              action: "register",
+              name: name,
+              email: email,
+              phone: el.namedItem("phone").value.trim(),
+              seats: seats,
+              date: perfDate,
+              lang: LANG,
+              website: el.namedItem("website").value,
+              elapsed: Date.now() - openedAt,
+            })
+              .then(function (res) {
+                if (!res.ok) {
+                  setStatus(status, T.errors[res.error] || T.errors.generic, true);
+                  return;
+                }
+                document.getElementById("registerSuccessText").textContent = res.duplicate
+                  ? T.duplicateText
+                  : res.emailSent === false
+                    ? T.successNoEmailText
+                    : T.successText.replace("{email}", email);
+                form.reset();
+                form.hidden = true;
+                success.hidden = false;
+                track("registration_complete", { seats: Number(seats), duplicate: !!res.duplicate });
+              })
+              .catch(function () {
+                setStatus(status, T.errors.generic, true);
+              })
+              .then(function () {
+                submitBtn.disabled = false;
+              });
+          });
+        }
+
+        // Donation form (Flitt hosted checkout)
+        var donateForm = document.getElementById("donateForm");
+        if (donateForm) {
+          var D = {{donation.json}};
+          var dStatus = document.getElementById("donateStatus");
+          var dBtn = donateForm.querySelector('button[type="submit"]');
+          var custom = donateForm.elements.namedItem("custom");
+          var presets = donateForm.querySelectorAll('input[name="preset"]');
+
+          custom.addEventListener("input", function () {
+            if (custom.value) presets.forEach(function (r) { r.checked = false; });
+          });
+          presets.forEach(function (r) {
+            r.addEventListener("change", function () { custom.value = ""; });
+          });
+          // Coming back from the payment page via the Back button
+          window.addEventListener("pageshow", function () {
+            dBtn.disabled = false;
+            setStatus(dStatus, "");
+          });
+
+          donateForm.addEventListener("submit", function (e) {
+            e.preventDefault();
+            var checked = donateForm.querySelector('input[name="preset"]:checked');
+            var amount = custom.value ? Number(custom.value) : checked ? Number(checked.value) : 0;
+            if (!(amount >= 1 && amount <= 10000) || Math.floor(amount) !== amount) {
+              setStatus(dStatus, D.errors.invalid_amount, true);
+              custom.focus();
+              return;
+            }
+            dBtn.disabled = true;
+            setStatus(dStatus, D.sending);
+            post({
+              action: "donate",
+              amount: amount,
+              lang: LANG,
+              email: donateForm.elements.namedItem("email").value.trim(),
+            })
+              .then(function (res) {
+                var url = res.ok ? String(res.checkoutUrl || "") : "";
+                if (/^https:\/\/([a-z0-9-]+\.)*flitt\.com\//.test(url)) {
+                  track("donation_checkout", { value: amount, currency: "GEL" });
+                  window.location.href = url;
+                  return;
+                }
+                setStatus(dStatus, D.errors[res.error] || D.errors.generic, true);
+                dBtn.disabled = false;
+              })
+              .catch(function () {
+                setStatus(dStatus, D.errors.generic, true);
+                dBtn.disabled = false;
+              });
+          });
+        }
+      })();
 
       // ---- Analytics event tracking ----
       // Defensive: only fires if gtag is present; silent if GA4 not configured.

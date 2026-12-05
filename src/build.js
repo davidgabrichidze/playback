@@ -366,11 +366,38 @@ function build() {
     ", Clarity=" + (analytics.clarityId ? "on" : "off"),
   );
 
+  // Registration / donation backend (Google Apps Script web app)
+  const backendCfg = config.backend || {};
+  const endpoint = (backendCfg.endpoint || "").trim();
+  const presets = backendCfg.donationPresets || [];
+  const backend = {
+    endpoint: endpoint,
+    registration: !!endpoint,
+    donation: !!endpoint && !!backendCfg.donations,
+    seatOptions: Array.from({ length: backendCfg.maxSeats || 4 }, (_, i) => i + 1),
+    donationPresets: presets.map((amount, i) => ({
+      amount: amount,
+      checked: i === Math.floor((presets.length - 1) / 2),
+    })),
+  };
+  backend.noDonation = !backend.donation;
+  console.log(
+    "backend: registration=" + (backend.registration ? "on" : "off (mailto)") +
+    ", donations=" + (backend.donation ? "on" : "off"),
+  );
+
   for (const lang of langs) {
     const globals = Object.assign({}, lang.data, {
       assetPrefix: lang.assetPrefix,
       nextPerformance: np,
       analytics: analytics,
+      backend: backend,
+    });
+    globals.registration = Object.assign({}, lang.data.registration, {
+      json: JSON.stringify(lang.data.registration),
+    });
+    globals.donation = Object.assign({}, lang.data.donation, {
+      json: JSON.stringify(lang.data.donation),
     });
     globals.performance = Object.assign({}, lang.data.performance, {
       monthsJson: JSON.stringify(lang.data.performance.months),

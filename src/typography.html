@@ -316,6 +316,75 @@
     </div>
   </div>
 
+  <!-- ===== FORMS ===== -->
+  <div class="ref-section">
+    <div class="ref-title">Forms</div>
+
+    <div class="ref-row">
+      <div class="ref-class">.form + .form-field + .form-label + .form-input + .form-hint</div>
+      <div class="ref-desc">Labelled input; .form-row (with .grid-2) puts two fields side by side</div>
+      <div class="ref-demo">
+        <div class="form">
+          <label class="form-field">
+            <span class="form-label">ელ. ფოსტა</span>
+            <input class="form-input" type="email" />
+            <span class="form-hint">დადასტურების წერილს ამ მისამართზე გამოგიგზავნით</span>
+          </label>
+          <div class="grid-2 form-row">
+            <label class="form-field">
+              <span class="form-label">ტელეფონი</span>
+              <input class="form-input" type="tel" />
+            </label>
+            <label class="form-field">
+              <span class="form-label">ადგილები</span>
+              <select class="form-input"><option>1</option><option>2</option></select>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ref-row">
+      <div class="ref-class">.form-status (.is-error) + .form-actions + .form-note</div>
+      <div class="ref-desc">Live status line, submit button (.cta-button button), small centred note</div>
+      <div class="ref-demo">
+        <div class="form">
+          <p class="form-status is-error">გთხოვთ, შეამოწმოთ ელ. ფოსტის მისამართი.</p>
+          <div class="cta-button form-actions"><button type="button">დარეგისტრირება</button></div>
+          <p class="form-note">თქვენს მონაცემებს მხოლოდ ამ რეგისტრაციისთვის ვიყენებთ.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="ref-row">
+      <div class="ref-class">.amount-options + .amount-chip</div>
+      <div class="ref-desc">Radio buttons as pill chips — donation amounts</div>
+      <div class="ref-demo">
+        <fieldset class="amount-options">
+          <legend class="form-label">აირჩიეთ თანხა</legend>
+          <label class="amount-chip"><input type="radio" name="refAmount" /><span>10 ₾</span></label>
+          <label class="amount-chip"><input type="radio" name="refAmount" checked /><span>20 ₾</span></label>
+          <label class="amount-chip"><input type="radio" name="refAmount" /><span>50 ₾</span></label>
+        </fieldset>
+      </div>
+    </div>
+
+    <div class="ref-row">
+      <div class="ref-class">.modal + .modal-close + .modal-title + .modal-subtitle + .modal-text</div>
+      <div class="ref-desc">Native &lt;dialog&gt; popup (registration form). Open with dialog.showModal()</div>
+      <div class="ref-demo">
+        <div class="cta-button"><button type="button" onclick="document.getElementById('refModal').showModal()">გახსნა</button></div>
+        <dialog class="modal" id="refModal">
+          <button type="button" class="modal-close" onclick="this.closest('dialog').close()">&times;</button>
+          <div class="modal-success">
+            <h2 class="modal-title">თქვენ დარეგისტრირდით!</h2>
+            <p class="modal-text">დადასტურების წერილი გამოგზავნილია.</p>
+          </div>
+        </dialog>
+      </div>
+    </div>
+  </div>
+
   <!-- ===== COLORS ===== -->
   <div class="ref-section">
     <div class="ref-title">Colors</div>

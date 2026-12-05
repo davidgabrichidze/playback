@@ -14,6 +14,7 @@
 - `alternative.html` — theatrical variant
 - `typography.html` — component library reference page
 - `content/ka.json`, `content/en.json` — translation data
+- `apps-script/` — free Google Apps Script backend (registrations → Google Sheet + confirmation email, Flitt donation checkout). Not deployed with the site; setup in `apps-script/README.md`. Enabled via `src/config.json → backend`; with an empty endpoint the site falls back to `mailto:` links.
 
 ## Bilingual System
 
