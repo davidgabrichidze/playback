@@ -450,39 +450,9 @@
       <div class="section-content fade-in">
         <h2 class="heading">{{support.title}}</h2>
         <p class="support-text">{{support.text}}</p>
-        {{#if backend.donation}}
-        <form class="form donate-form" id="donateForm" novalidate>
-          <fieldset class="amount-options">
-            <legend class="form-label">{{donation.amountLabel}}</legend>
-            {{#each backend.donationPresets}}
-            <label class="amount-chip">
-              <input type="radio" name="preset" value="{{item.amount}}" {{#if item.checked}}checked{{/if}} />
-              <span>{{item.amount}} ₾</span>
-            </label>
-            {{/each}}
-          </fieldset>
-          <div class="grid-2 form-row">
-            <label class="form-field">
-              <span class="form-label">{{donation.customLabel}}</span>
-              <input class="form-input" type="number" name="custom" min="1" max="10000" step="1" inputmode="numeric" />
-            </label>
-            <label class="form-field">
-              <span class="form-label">{{donation.emailLabel}}</span>
-              <input class="form-input" type="email" name="email" autocomplete="email" maxlength="254" />
-            </label>
-          </div>
-          <p class="form-status" id="donateStatus" role="status" aria-live="polite"></p>
-          <div class="cta-button form-actions">
-            <button type="submit">{{donation.button}}</button>
-          </div>
-          <p class="form-note">{{donation.note}}</p>
-        </form>
-        {{/if}}
-        {{#if backend.noDonation}}
         <div class="cta-button">
           <a href="{{support.ctaLink}}">{{support.ctaText}}</a>
         </div>
-        {{/if}}
       </div>
     </section>
 
@@ -595,17 +565,9 @@
       <div class="modal-success" id="registerSuccess" hidden>
         <h2 class="modal-title">{{registration.successTitle}}</h2>
         <p class="modal-text" id="registerSuccessText"></p>
-        {{#if backend.donation}}
-        <p class="form-note">{{donation.afterRegister}}</p>
-        <div class="cta-button form-actions">
-          <a href="#contact" data-close>{{donation.button}}</a>
-        </div>
-        {{/if}}
-        {{#if backend.noDonation}}
         <div class="cta-button form-actions">
           <button type="button" data-close>{{registration.close}}</button>
         </div>
-        {{/if}}
       </div>
     </dialog>
     {{/if}}
@@ -887,7 +849,7 @@
           if (e.target === this) closeImpressionsCarousel();
         });
 
-      // ---- Registration & donations (Google Apps Script backend) ----
+      // ---- Registration (Google Apps Script backend) ----
       // Without an endpoint the Register button stays a plain mailto link.
       (function () {
         var ENDPOINT = "{{backend.endpoint}}";
@@ -998,60 +960,6 @@
           });
         }
 
-        // Donation form (Flitt hosted checkout)
-        var donateForm = document.getElementById("donateForm");
-        if (donateForm) {
-          var D = {{donation.json}};
-          var dStatus = document.getElementById("donateStatus");
-          var dBtn = donateForm.querySelector('button[type="submit"]');
-          var custom = donateForm.elements.namedItem("custom");
-          var presets = donateForm.querySelectorAll('input[name="preset"]');
-
-          custom.addEventListener("input", function () {
-            if (custom.value) presets.forEach(function (r) { r.checked = false; });
-          });
-          presets.forEach(function (r) {
-            r.addEventListener("change", function () { custom.value = ""; });
-          });
-          // Coming back from the payment page via the Back button
-          window.addEventListener("pageshow", function () {
-            dBtn.disabled = false;
-            setStatus(dStatus, "");
-          });
-
-          donateForm.addEventListener("submit", function (e) {
-            e.preventDefault();
-            var checked = donateForm.querySelector('input[name="preset"]:checked');
-            var amount = custom.value ? Number(custom.value) : checked ? Number(checked.value) : 0;
-            if (!(amount >= 1 && amount <= 10000) || Math.floor(amount) !== amount) {
-              setStatus(dStatus, D.errors.invalid_amount, true);
-              custom.focus();
-              return;
-            }
-            dBtn.disabled = true;
-            setStatus(dStatus, D.sending);
-            post({
-              action: "donate",
-              amount: amount,
-              lang: LANG,
-              email: donateForm.elements.namedItem("email").value.trim(),
-            })
-              .then(function (res) {
-                var url = res.ok ? String(res.checkoutUrl || "") : "";
-                if (/^https:\/\/([a-z0-9-]+\.)*flitt\.com\//.test(url)) {
-                  track("donation_checkout", { value: amount, currency: "GEL" });
-                  window.location.href = url;
-                  return;
-                }
-                setStatus(dStatus, D.errors[res.error] || D.errors.generic, true);
-                dBtn.disabled = false;
-              })
-              .catch(function () {
-                setStatus(dStatus, D.errors.generic, true);
-                dBtn.disabled = false;
-              });
-          });
-        }
       })();
 
       // ---- Analytics event tracking ----

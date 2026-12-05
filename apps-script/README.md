@@ -1,4 +1,4 @@
-# Registration + confirmation emails + Flitt donations — free backend
+# Registration + confirmation emails — free backend
 
 The website is static (Cloudflare). This folder holds the only "server" part:
 a **Google Apps Script** attached to a **Google Sheet**. It runs on Google's
@@ -8,14 +8,12 @@ for you to host or maintain.
 ```
 Website form ──POST──▶ Apps Script web app ──▶ new row in the Google Sheet
                                              └─▶ confirmation email (Gmail) + calendar invite
-Donate button ─POST──▶ Apps Script web app ──▶ signed Flitt request ──▶ visitor goes to Flitt checkout
 ```
 
 | Need | How it's solved | Cost |
 |---|---|---|
 | Email confirmation (mandatory) | Apps Script sends a bilingual HTML email from your Gmail, with an `.ics` calendar invite and an "Add to Google Calendar" link | Free. Limit: ~100 recipients/day on a regular Gmail account, 1,500/day on Google Workspace |
 | Register without leaving the site | Native form in a popup on the site, matching the site's design | Free |
-| Flitt donations | Apps Script signs the Flitt request with your secret key and returns a checkout URL. The key never reaches the browser or the repo | Only Flitt's transaction fee |
 
 Until `src/config.json → backend.endpoint` is filled in, the site behaves
 exactly as before (the Register button is a `mailto:` link).
@@ -28,7 +26,7 @@ exactly as before (the Register button is a `mailto:` link).
 
 ---
 
-## 1. Set up registration (≈10 minutes, once)
+## Set up registration (≈10 minutes, once)
 
 Use the Google account that should **send** the emails. Confirmations come
 from that account's Gmail address, and replies go to `info@playbacktheatre.ge`.
@@ -39,7 +37,7 @@ from that account's Gmail address, and replies go to `info@playbacktheatre.ge`.
    sender name, reply-to, start time, `maxSeatsPerPerformance` (0 = unlimited)
    and `notifyEmail`. Press **Save**.
 3. In the function dropdown pick **`setup`** → **Run**. Google asks for
-   permissions (Sheets, sending email, external requests). If it says *"Google
+   permissions (Sheets, sending email). If it says *"Google
    hasn't verified this app"*, choose **Advanced → Go to … (unsafe)**. That's
    expected: it's your own script. A **Registrations** tab appears in the Sheet.
 4. Run **`testEmail`**. You should receive two sample confirmations (Georgian
@@ -91,38 +89,6 @@ instead creates a *new* URL, and then `config.json` must be updated.
 
 ---
 
-## 2. Set up Flitt donations
-
-1. In the Apps Script editor: **Project Settings (⚙️) → Script Properties → Add**:
-
-   | Property | Test value | Live value |
-   |---|---|---|
-   | `FLITT_MERCHANT_ID` | `1549901` | your merchant ID from the Flitt portal |
-   | `FLITT_SECRET_KEY` | `test` | your payment key from the Flitt portal |
-
-   Never put the secret key in the website or in git.
-2. Run **`testFlittSignature`** (it should log `OK`).
-3. Set `"donations": true` in `src/config.json`, then rebuild and deploy. The
-   Support section now shows amount chips (10 / 20 / 50 ₾ by default, set in
-   `donationPresets`), an "other amount" field and an optional email for the
-   receipt.
-4. Test with the test credentials and Flitt's test card **4444 5555 6666 1111**
-   (any expiry date and CVV). Then switch the Script Properties to the live
-   values. You don't need to redeploy for that.
-
-**Where to see donations:** in the Flitt merchant portal. The script
-deliberately doesn't use Flitt's server callback (webhook). Flitt requires a
-plain HTTP 200 and doesn't follow redirects, but Apps Script always answers a
-POST with a redirect. A webhook would therefore need a different free
-endpoint, for example a small Cloudflare Worker on the account that already
-hosts this site.
-
-Optional: `CONFIG.donation.responseUrl` sets the page Flitt sends the visitor
-back to after paying. It's empty by default, so Flitt shows its own result
-page.
-
----
-
 ## Limits and notes
 
 - **Email quota:** each registration sends 1 email (2 if `notifyEmail` is
@@ -132,7 +98,8 @@ page.
   `replyTo` sends replies to `info@playbacktheatre.ge`.
 - **Privacy:** registrations live only in your Google Sheet. The script
   stores nothing else.
-- **Testing the logic:** the request validation, duplicate/capacity checks,
-  emails and the Flitt signature were tested in Node with Google's services
-  mocked. The signature was also checked against Flitt's live test API.
-  Re-test with `testEmail` / `testFlittSignature` after edits.
+- **Testing the logic:** the request validation, duplicate/capacity checks
+  and emails were tested in Node with Google's services mocked. Re-test with
+  `testEmail` after edits.
+- **Online donations** (e.g. Flitt) are out of scope for now. The Support
+  section keeps its "get in touch about donations" mailto link.

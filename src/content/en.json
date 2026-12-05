@@ -305,19 +305,6 @@
     }
   },
 
-  "donation": {
-    "amountLabel": "Choose an amount",
-    "customLabel": "Other amount (GEL)",
-    "emailLabel": "Email for receipt (optional)",
-    "button": "Donate",
-    "sending": "Opening secure payment…",
-    "note": "Payments are processed securely by Flitt. We never see your card details.",
-    "afterRegister": "Would you like to support our work with a donation?",
-    "errors": {
-      "invalid_amount": "Please enter an amount between 1 and 10,000 GEL.",
-      "generic": "The payment page couldn't be opened. Please try again later."
-    }
-  },
 
   "closing": {
     "title": "So what is Playback Theatre, really?",

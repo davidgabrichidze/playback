@@ -1,19 +1,16 @@
 /**
- * Playback Theatre — registration + donation backend (Google Apps Script).
+ * Playback Theatre — registration backend (Google Apps Script).
  *
  * Free: runs on Google's infrastructure under your Google account.
  *   - Registrations are stored in the Google Sheet this script is bound to.
  *   - A confirmation email (with a calendar invite) is sent to every registrant
  *     from your Gmail account. Quota: ~100 recipients/day on a free Gmail
  *     account, 1,500/day on Google Workspace.
- *   - Donations: creates a Flitt hosted-checkout URL (needs a signature made
- *     with your secret key, which therefore must never live in the website).
  *
  * Setup: see apps-script/README.md.
  *
- * Endpoints (all POST to the web app /exec URL, form-encoded):
+ * Endpoint (POST to the web app /exec URL, form-encoded):
  *   action=register  name, email, phone, seats, lang, date (YYYY-MM-DD), website (honeypot), elapsed
- *   action=donate    amount (GEL, whole number), lang, email (optional)
  * Every response is JSON: { ok: true, ... } or { ok: false, error: "<code>" }.
  */
 
@@ -48,20 +45,7 @@ var CONFIG = {
     en: "Khorava 14, Tbilisi",
     mapUrl: "https://maps.google.com/?q=Khorava+St+14,+Tbilisi",
   },
-
-  donation: {
-    currency: "GEL",
-    minAmount: 1,
-    maxAmount: 10000,
-    // Where Flitt sends the payer's browser after payment. Leave empty to show
-    // Flitt's own result page. Must accept a POST if Flitt posts to it.
-    responseUrl: "",
-  },
 };
-
-// Script Properties (Project Settings → Script Properties), never commit these:
-//   FLITT_MERCHANT_ID   e.g. 1549901 (Flitt test merchant)
-//   FLITT_SECRET_KEY    e.g. test    (Flitt test key — replace with yours for live)
 
 var HEADERS = [
   "Registered at",
@@ -86,7 +70,6 @@ function doPost(e) {
   var p = (e && e.parameter) || {};
   try {
     if (p.action === "register") return json_(register_(p));
-    if (p.action === "donate") return json_(donate_(p));
     return json_({ ok: false, error: "unknown_action" });
   } catch (err) {
     console.error(err && err.stack ? err.stack : err);
@@ -359,83 +342,6 @@ function icsEsc_(s) {
 }
 
 // ---------------------------------------------------------------------------
-// Donations (Flitt hosted checkout)
-// ---------------------------------------------------------------------------
-
-function donate_(p) {
-  var props = PropertiesService.getScriptProperties();
-  var merchantId = props.getProperty("FLITT_MERCHANT_ID");
-  var secret = props.getProperty("FLITT_SECRET_KEY");
-  if (!merchantId || !secret) return { ok: false, error: "donations_not_configured" };
-
-  var amount = parseInt(p.amount, 10);
-  var d = CONFIG.donation;
-  if (!(amount >= d.minAmount && amount <= d.maxAmount)) {
-    return { ok: false, error: "invalid_amount" };
-  }
-  var lang = p.lang === "en" ? "en" : "ka";
-  var email = str_(p.email).toLowerCase().slice(0, 254);
-
-  var req = {
-    merchant_id: Number(merchantId),
-    order_id: "donation-" + Date.now() + "-" + Utilities.getUuid().slice(0, 8),
-    order_desc: lang === "en" ? "Donation — Playback Theatre" : "დონაცია — ფლეიბექ თეატრი",
-    amount: amount * 100, // minor units (tetri)
-    currency: d.currency,
-    lang: lang,
-  };
-  if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) req.sender_email = email;
-  if (d.responseUrl) req.response_url = d.responseUrl;
-  req.signature = flittSignature(secret, req);
-
-  var res = UrlFetchApp.fetch("https://pay.flitt.com/api/checkout/url", {
-    method: "post",
-    contentType: "application/json; charset=utf-8",
-    payload: JSON.stringify({ request: req }),
-    muteHttpExceptions: true,
-  });
-  var body = JSON.parse(res.getContentText() || "{}").response || {};
-  if (body.response_status === "success" && body.checkout_url) {
-    return { ok: true, checkoutUrl: body.checkout_url };
-  }
-  console.error("Flitt error: " + res.getContentText());
-  return { ok: false, error: "payment_provider_error" };
-}
-
-/**
- * Flitt signature: sha1(secret | values sorted by key name), skipping empty
- * values and the `signature` / `response_signature_string` fields.
- * Example from Flitt's docs: secret "test" + {amount:1000, currency:"GEL",
- * merchant_id:1549901, order_desc:"Test payment", order_id:"TestOrder2",
- * server_callback_url:"http://myshop/callback/"} signs the string
- * "test|1000|GEL|1549901|Test payment|TestOrder2|http://myshop/callback/"
- * → cd0edb710cbbdb6c2a4d965cdb91fdfabc343215. (The hash printed next to that
- * example in the docs doesn't match its own string; this algorithm was checked
- * against Flitt's live test API, which accepts it.)
- */
-function flittSignature(secret, params) {
-  var parts = [secret];
-  Object.keys(params)
-    .sort()
-    .forEach(function (k) {
-      var v = params[k];
-      if (k === "signature" || k === "response_signature_string") return;
-      if (v === undefined || v === null || String(v) === "") return;
-      parts.push(String(v));
-    });
-  var bytes = Utilities.computeDigest(
-    Utilities.DigestAlgorithm.SHA_1,
-    parts.join("|"),
-    Utilities.Charset.UTF_8,
-  );
-  return bytes
-    .map(function (b) {
-      return ((b + 256) % 256).toString(16).padStart(2, "0");
-    })
-    .join("");
-}
-
-// ---------------------------------------------------------------------------
 // Helpers + manual tools (run from the Apps Script editor)
 // ---------------------------------------------------------------------------
 
@@ -466,15 +372,3 @@ function testEmail() {
   console.log("Sent 2 test emails to " + me);
 }
 
-/** Checks the Flitt signature against the example in Flitt's docs. */
-function testFlittSignature() {
-  var sig = flittSignature("test", {
-    server_callback_url: "http://myshop/callback/",
-    order_id: "TestOrder2",
-    currency: "GEL",
-    merchant_id: 1549901,
-    order_desc: "Test payment",
-    amount: 1000,
-  });
-  console.log(sig === "cd0edb710cbbdb6c2a4d965cdb91fdfabc343215" ? "OK " + sig : "MISMATCH " + sig);
-}

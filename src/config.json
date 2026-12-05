@@ -10,16 +10,10 @@
   },
 
   "backend": {
-    "_endpoint": "Google Apps Script web app URL (https://script.google.com/macros/s/.../exec) — see apps-script/README.md. Empty string: Register button stays a mailto link and no donation form is shown.",
+    "_endpoint": "Google Apps Script web app URL (https://script.google.com/macros/s/.../exec) — see apps-script/README.md. Empty string: Register button stays a mailto link.",
     "endpoint": "",
 
     "_maxSeats": "Max seats per registration. Keep equal to CONFIG.maxSeatsPerRegistration in apps-script/Code.gs.",
-    "maxSeats": 4,
-
-    "_donations": "true shows the Flitt donation form in the Support section (needs endpoint + FLITT_* Script Properties).",
-    "donations": false,
-
-    "_donationPresets": "Preset donation amounts in GEL. The middle one is pre-selected.",
-    "donationPresets": [10, 20, 50]
+    "maxSeats": 4
   }
 }
